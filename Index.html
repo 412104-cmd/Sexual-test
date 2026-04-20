@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KSOG 多維度性取向測驗</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans TC', sans-serif; scroll-behavior: smooth; }
+        .sticky-progress { position: sticky; top: 0; z-index: 50; }
+        .result-card-square { width: 500px; height: 500px; }
+        @media (max-width: 640px) {
+            .result-card-square { width: 350px; height: 350px; }
+        }
+        .option-btn.active {
+            background-color: #4f46e5;
+            color: white;
+            border-color: #4f46e5;
+        }
+        .option-btn.active .radio-dot {
+            background-color: white;
+            border-color: white;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <!-- 置頂進度條 -->
+    <div id="progress-container" class="sticky-progress bg-white shadow-md p-4">
+        <div class="max-w-2xl mx-auto">
+            <div class="flex justify-between items-center mb-1">
+                <span class="text-sm font-medium text-indigo-600">測驗進度</span>
+                <span id="progress-text" class="text-sm font-medium text-indigo-600">0%</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2.5">
+                <div id="progress-bar" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="max-w-2xl mx-auto p-6 pb-24">
+        <header class="text-center my-8">
+            <h1 class="text-3xl font-bold text-slate-900 mb-2">✨ 性取向多維度探索</h1>
+            <p class="text-slate-500 italic">基於 Klein Sexual Orientation Grid (KSOG) 模型</p>
+            <div class="mt-4 p-4 bg-white border-l-4 border-indigo-500 rounded-r-lg shadow-sm text-sm text-slate-600 text-left leading-relaxed">
+                這不是一個標籤化的工具，而是一次自我探索的旅程。請根據你真實的感受回答，結果圖卡僅供個人參考與社群分享。
+            </div>
+        </header>
+
+        <!-- 題目容器 -->
+        <div id="quiz-container" class="space-y-10">
+            <!-- 題目會由 JS 動態生成 -->
+        </div>
+
+        <!-- 提交按鈕 -->
+        <div class="mt-16 flex flex-col items-center">
+            <button id="submit-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-16 rounded-full shadow-xl transition-all transform hover:scale-105 disabled:opacity-30 disabled:grayscale disabled:cursor-not-allowed" disabled>
+                生成我的光譜圖卡
+            </button>
+            <p id="error-hint" class="mt-4 text-rose-500 text-sm font-medium opacity-0 transition-opacity">請完成所有題目再提交喔！</p>
+        </div>
+    </main>
+
+    <!-- 結果彈窗 -->
+    <div id="result-modal" class="fixed inset-0 bg-black/90 z-[100] hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-8 relative shadow-2xl">
+            <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-3xl">&times;</button>
+            
+            <div id="capture-area" class="result-card-square mx-auto rounded-2xl shadow-2xl p-8 flex flex-col justify-between text-white relative overflow-hidden">
+                <!-- 動態背景 -->
+                <div id="card-bg" class="absolute inset-0 z-0 transition-colors duration-700"></div>
+                
+                <!-- 裝飾元素 -->
+                <div class="absolute -top-20 -right-20 w-64 h-64 bg-white/10 rounded-full blur-3xl z-0"></div>
+                <div class="absolute -bottom-20 -left-20 w-64 h-64 bg-black/10 rounded-full blur-3xl z-0"></div>
+
+                <div class="relative z-10">
+                    <h2 class="text-2xl font-bold tracking-wider mb-1">My Sexual Orientation</h2>
+                    <p class="text-xs font-light opacity-80" id="result-date"></p>
+                </div>
+
+                <div class="relative z-10 space-y-5">
+                    <div id="chart-container" class="space-y-4">
+                        <!-- 長條圖區域 -->
+                    </div>
+                </div>
+
+                <div class="relative z-10 pt-6 border-t border-white/20">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-[10px] uppercase tracking-widest opacity-70 mb-1">Dominant Lean</p>
+                            <p id="main-label" class="text-2xl font-black drop-shadow-md"></p>
+                        </div>
+                        <div class="text-right">
+                            <div class="bg-white/20 backdrop-blur-md px-3 py-1 rounded-full inline-block mb-1">
+                                <p class="text-[10px] font-bold">#KSOG_Spectrum</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8 grid grid-cols-1 gap-4">
+                <button id="download-btn" class="w-full bg-indigo-600 text-white py-4 rounded-2xl font-bold shadow-lg flex items-center justify-center gap-2 hover:bg-indigo-700 active:scale-95 transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    儲存正方形圖卡
+                </button>
+                <p class="text-center text-xs text-slate-400 font-medium tracking-tight">建議：存圖後分享至 IG 限時動態最合適！</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. 30題題庫定義 - 現在每一題都有專屬的選項
+        const questions = [
+            { id: 1, cat: "Sexual", q: "當你在人群中無意識地被某人的外型吸引時，對方的性別通常是？", options: ["總是異性", "多為異性", "不論性別", "多為同性", "總是同性"] },
+            { id: 2, cat: "Behavior", q: "回顧你的戀愛或親密關係史，對象的性別構成是？", options: ["純異性", "主要是異性", "兩者均有", "主要是同性", "純同性"] },
+            { id: 3, cat: "Sexual", q: "在私密的幻想情境中，你通常扮演什麼樣的角色？", options: ["與異性親熱", "傾向與異性", "對性別無所謂", "傾向與同性", "與同性親熱"] },
+            { id: 4, cat: "Emotional", q: "誰最容易讓你產生那種「怦然心動」且想長久守護的感覺？", options: ["僅限異性", "多數是異性", "性別不限", "多數是同性", "僅限同性"] },
+            { id: 5, cat: "Social", q: "你覺得哪種性傾向的社交圈讓你最有安全感和歸屬感？", options: ["純異性戀圈", "傾向異性戀圈", "多元性別圈", "傾向酷兒圈", "純酷兒圈"] },
+            { id: 6, cat: "Identity", q: "如果明天世界末日，且沒有社會壓力，你會如何介紹自己？", options: ["我是異性戀", "我想是異向為主", "我是雙/流動", "我想是同向為主", "我是同性戀"] },
+            { id: 7, cat: "Identity", q: "你理想中的完美伴侶，性別會是什麼樣子？", options: ["必須是異性", "希望能是異性", "性別完全不重要", "希望能是同性", "必須是同性"] },
+            { id: 8, cat: "Sexual", q: "在觀看影視作品時，哪類角色的親密戲最能觸動你的生理反應？", options: ["異性情侶", "多數異性情侶", "不分性別的情侶", "多數同性情侶", "同性情侶"] },
+            { id: 9, cat: "Behavior", q: "你是否曾主動對「同性」表現出超越朋友的曖昧暗示？", options: ["從未有過", "極少發生", "偶爾會發生", "經常發生", "這是我常態"] },
+            { id: 10, cat: "Emotional", q: "在情感依賴上，你覺得同性與異性誰更能理解你的脆弱？", options: ["絕對是異性", "傾向是異性", "兩者沒有差別", "傾向是同性", "絕對是同性"] },
+            { id: 11, cat: "Sexual", q: "若你獨自一人觀看成人內容，你偏好哪種類型？", options: ["純異性向", "主要是異性向", "雙性向或多元", "主要是同性向", "純同性向"] },
+            { id: 12, cat: "Social", q: "你對「多元性別」話題的關注與支持程度？", options: ["完全無關心", "稍微了解", "持開放且支持態度", "積極關注", "這是我生命一部分"] },
+            { id: 13, cat: "Behavior", q: "在酒精或氣氛催化下，你是否曾與同性接吻或擁抱？", options: ["堅決不可能", "不太可能有", "或許會嘗試", "曾經發生過", "這是我的偏好"] },
+            { id: 14, cat: "Emotional", q: "你是否曾經歷過「暗戀」同性好幾年卻不自知？", options: ["絕對沒有", "應該沒有", "模糊的經驗", "曾有這類掙扎", "確實發生過"] },
+            { id: 15, cat: "Sexual", q: "關於性欲的觸發，對方的性別在你的權衡中佔多少比例？", options: ["性別是關鍵(異)", "性別很重要(異)", "性別並不重要", "性別很重要(同)", "性別是關鍵(同)"] },
+            { id: 16, cat: "Social", q: "如果你發現你的好友是同志，你的第一反應是？", options: ["感到驚驚且疏遠", "需要時間消化", "完全平常心", "感到親切並支持", "這很正常我是其一"] },
+            { id: 17, cat: "Identity", q: "你對「標籤」的看法是什麼？", options: ["標籤很重要(異)", "我是傳統的人", "標籤是流動的", "我拒絕傳統標籤", "我的標籤很明確(同)"] },
+            { id: 18, cat: "Sexual", q: "在你的夢境中，那些令你感到滿足的情感互動對象是？", options: ["全部是異性", "大部分是異性", "混合或模糊", "大部分是同性", "全部是同性"] },
+            { id: 19, cat: "Behavior", q: "你是否曾為了「融入社會」而假裝自己只對異性感興趣？", options: ["我本來就是", "從未假裝", "偶爾會配合", "長期在假裝", "這是我目前的處境"] },
+            { id: 20, cat: "Emotional", q: "當你想像與某人「白頭偕老」時，對方的性別是？", options: ["必然是異性", "傾向是異性", "誰都好，看感覺", "傾向是同性", "必然是同性"] },
+            { id: 21, cat: "Social", q: "你對於身邊同性伴侶牽手放閃的接受度？", options: ["有些不適感", "不去關注", "覺得很溫馨", "會為他們開心", "我也是其中一員"] },
+            { id: 22, cat: "Identity", q: "你是否曾質疑過自己「可能不是純異性戀」？", options: ["從未質疑", "閃過一絲念頭", "經常在探索中", "已確定是非異向", "早已確定是同志"] },
+            { id: 23, cat: "Sexual", q: "你對「性」的渴望程度，是否會因為性別而有巨大落差？", options: ["對異性才有渴望", "對異性強得多", "兩者差不多", "對同性強得多", "對同性才有渴望"] },
+            { id: 24, cat: "Behavior", q: "你是否曾嘗試過（不論成功與否）擴大你的戀愛性別守備範圍？", options: ["不需要/不想", "觀望中", "正在嘗試中", "已是常態", "一直以來都是"] },
+            { id: 25, cat: "Emotional", q: "你覺得與誰分享秘密時，最能感受到「靈魂的共鳴」？", options: ["異性朋友/伴侶", "傾向異性", "不分性別", "傾向同性", "同性朋友/伴侶"] },
+            { id: 26, cat: "Social", q: "在你的社交圈中，你最喜歡的氛圍是？", options: ["陽剛/傳統價值", "一般的社會主流", "自由且多元", "酷兒文化感", "極致的小眾純粹"] },
+            { id: 27, cat: "Sexual", q: "對方的「聲音」如果是吸引你的關鍵，哪種音頻讓你更有性致？", options: ["充滿磁性的異性", "傾向異性聲線", "不分男女", "傾向同性聲線", "充滿磁性的同性"] },
+            { id: 28, cat: "Behavior", q: "你會為了取悅另一半而改變自己的性傾向表現嗎？", options: ["我沒這問題", "不太會改變", "看對方多重要", "我常為此妥協", "我一直在適應"] },
+            { id: 29, cat: "Identity", q: "當你聽到別人叫你「直男/直女」或「同志」時？", options: ["直的沒錯", "雖然對但怪怪的", "我喜歡神祕感", "這不太準確", "那正是我！"] },
+            { id: 30, cat: "Social", q: "總結來說，你覺得你的靈魂顏色更接近？", options: ["純淨的單一色", "漸變的混合色", "燦爛的彩虹色", "深邃的對比色", "自定義的未知色"] }
+        ];
+
+        const answers = {};
+        const quizContainer = document.getElementById('quiz-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        const submitBtn = document.getElementById('submit-btn');
+        const errorHint = document.getElementById('error-hint');
+
+        // 2. 初始化測驗題目
+        function initQuiz() {
+            questions.forEach((q, idx) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow duration-300";
+                qDiv.innerHTML = `
+                    <div class="flex items-center gap-3 mb-6">
+                        <span class="flex-none w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">#${idx + 1}</span>
+                        <p class="text-lg font-bold text-slate-800 leading-snug">${q.q}</p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3">
+                        ${q.options.map((opt, i) => `
+                            <button type="button" 
+                                onclick="selectOption(${q.id}, ${i})" 
+                                id="btn-${q.id}-${i}"
+                                class="option-btn text-left p-4 rounded-2xl border border-slate-200 hover:bg-slate-50 hover:border-indigo-300 transition-all flex justify-between items-center group">
+                                <span class="font-medium group-hover:text-indigo-700">${opt}</span>
+                                <div class="w-5 h-5 rounded-full border-2 border-slate-200 radio-dot"></div>
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+                quizContainer.appendChild(qDiv);
+            });
+        }
+
+        // 3. 填答管理
+        window.selectOption = (qid, val) => {
+            answers[qid] = val;
+            
+            // 清除該題其他按鈕狀態
+            document.querySelectorAll(`[id^="btn-${qid}-"]`).forEach(b => {
+                b.classList.remove('active');
+            });
+            
+            // 激活當前按鈕
+            const selected = document.getElementById(`btn-${qid}-${val}`);
+            selected.classList.add('active');
+
+            updateProgress();
+        };
+
+        function updateProgress() {
+            const answeredCount = Object.keys(answers).length;
+            const percentage = Math.round((answeredCount / questions.length) * 100);
+            progressBar.style.width = `${percentage}%`;
+            progressText.innerText = `${percentage}%`;
+            
+            if (answeredCount === questions.length) {
+                submitBtn.disabled = false;
+                errorHint.classList.add('opacity-0');
+            } else {
+                errorHint.classList.remove('opacity-0');
+            }
+        }
+
+        // 4. 結果計算與 UI 展示
+        submitBtn.addEventListener('click', () => {
+            if (Object.keys(answers).length < questions.length) return;
+
+            const cats = ["Sexual", "Behavior", "Emotional", "Social"];
+            const scores = { Sexual: 0, Behavior: 0, Emotional: 0, Social: 0 };
+            const counts = { Sexual: 0, Behavior: 0, Emotional: 0, Social: 0 };
+
+            questions.forEach(q => {
+                scores[q.cat] += answers[q.id];
+                counts[q.cat]++;
+            });
+
+            const finalRatios = {};
+            let totalRatioSum = 0;
+            cats.forEach(c => {
+                const ratio = scores[c] / (counts[c] * 4);
+                finalRatios[c] = ratio * 100;
+                totalRatioSum += ratio;
+            });
+
+            const avgOverall = totalRatioSum / cats.length;
+            showResult(finalRatios, avgOverall);
+        });
+
+        function showResult(ratios, avg) {
+            const modal = document.getElementById('result-modal');
+            const cardBg = document.getElementById('card-bg');
+            const mainLabel = document.getElementById('main-label');
+            const chartContainer = document.getElementById('chart-container');
+            
+            document.getElementById('result-date').innerText = new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
+            modal.classList.remove('hidden');
+
+            let theme = "";
+            let label = "";
+
+            if (avg < 0.2) {
+                theme = "bg-gradient-to-br from-blue-500 to-emerald-500";
+                label = "異性傾向 (Heterosexual)";
+            } else if (avg < 0.45) {
+                theme = "bg-gradient-to-br from-emerald-500 to-indigo-500";
+                label = "光譜異向 (Hetero-leaning)";
+            } else if (avg < 0.6) {
+                theme = "bg-gradient-to-br from-purple-500 to-rose-500";
+                label = "雙性/多元流動 (Bi/Fluid)";
+            } else if (avg < 0.8) {
+                theme = "bg-gradient-to-br from-indigo-500 to-purple-600";
+                label = "光譜同向 (Homo-leaning)";
+            } else {
+                theme = "bg-gradient-to-br from-indigo-700 via-purple-700 to-pink-600";
+                label = "同性傾向 (Homosexual)";
+            }
+
+            cardBg.className = `absolute inset-0 z-0 ${theme}`;
+            mainLabel.innerText = label;
+
+            const labels = { Sexual: "情慾吸引", Behavior: "實際行為", Emotional: "情感依附", Social: "社交認同" };
+            chartContainer.innerHTML = "";
+            
+            Object.keys(labels).forEach(key => {
+                const bar = document.createElement('div');
+                bar.innerHTML = `
+                    <div class="flex justify-between text-[10px] font-bold uppercase tracking-widest mb-1.5 text-white/90">
+                        <span>${labels[key]}</span>
+                        <span>${Math.round(ratios[key])}%</span>
+                    </div>
+                    <div class="w-full bg-black/10 backdrop-blur-sm rounded-full h-3 overflow-hidden border border-white/10">
+                        <div class="bg-white h-full rounded-full shadow-[0_0_15px_rgba(255,255,255,0.6)] transition-all duration-1000" style="width: 0%"></div>
+                    </div>
+                `;
+                chartContainer.appendChild(bar);
+                // 動態進度條動畫
+                setTimeout(() => {
+                    bar.querySelector('div > div').style.width = ratios[key] + "%";
+                }, 100);
+            });
+        }
+
+        window.closeModal = () => {
+            document.getElementById('result-modal').classList.add('hidden');
+        };
+
+        // 5. 圖片保存
+        document.getElementById('download-btn').addEventListener('click', function() {
+            const area = document.getElementById('capture-area');
+            const btn = this;
+            btn.innerHTML = `<span>處理中...</span>`;
+            
+            html2canvas(area, {
+                scale: 3, 
+                logging: false,
+                useCORS: true,
+                borderRadius: 20
+            }).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.href = imgData;
+                link.download = `Spectrum-Result.png`;
+                link.click();
+                btn.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> 圖片已保存`;
+                
+                // 行動端輔助
+                const imgWindow = window.open("");
+                imgWindow.document.write(`<div style="display:flex;flex-direction:column;align-items:center;font-family:sans-serif;padding:20px;"><img src="${imgData}" style="width:100%;max-width:500px;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,0.2)"/><p style="margin-top:20px;color:#666;">長按上方圖片儲存至相簿</p></div>`);
+            });
+        });
+
+        initQuiz();
+    </script>
+</body>
+</html>
